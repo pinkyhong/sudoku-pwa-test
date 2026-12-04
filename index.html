@@ -511,6 +511,29 @@
   .rt-count{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(30,20,60,.55);}
   .rt-count span{font-size:120px;font-weight:900;color:#fff;text-shadow:0 8px 30px rgba(0,0,0,.4);animation:rtpop .4s ease;}
   @keyframes rtpop{from{transform:scale(.4);opacity:.2;}to{transform:scale(1);opacity:1;}}
+
+  /* ===== PK/实时弹窗统一为覆盖层（修复移动端内容重叠） ===== */
+  #pkModal,#rtModal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(30,20,60,.45);padding:16px;}
+  #pkModal.on,#rtModal.on{display:flex;}
+  .rt-online{text-align:center;font-size:14px;color:#6E4FD0;font-weight:800;margin:2px 0 4px;}
+  .rt-online b{color:#E0568A;font-size:20px;margin:0 3px;}
+  .rt-acceptrow{display:flex;align-items:center;justify-content:space-between;background:#F7F4FD;border-radius:12px;padding:10px 14px;margin-top:10px;font-weight:700;color:#4A4066;font-size:14px;}
+  .rt-switch{border:none;border-radius:20px;padding:6px 16px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer;background:#22A06B;color:#fff;}
+  .rt-switch.off{background:#D9D4E6;color:#6E4FD0;}
+  .rt-users{display:flex;flex-direction:column;gap:8px;margin-top:6px;max-height:36vh;overflow:auto;}
+  .rt-user{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #EFEAF7;border-radius:14px;font-size:14px;}
+  .rt-user .un{flex:1;font-weight:800;color:#2A2440;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rt-user .badge{font-size:11px;font-weight:700;border-radius:8px;padding:3px 8px;background:#EEF7F1;color:#22894F;white-space:nowrap;}
+  .rt-user .badge.busy{background:#FDECF1;color:#D6336C;}
+  .rt-user .badge.no{background:#F2EFF8;color:#8B87A0;}
+  .rt-user .invite-btn{border:none;border-radius:10px;padding:7px 12px;background:#6E4FD0;color:#fff;font-weight:800;font-family:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;}
+  .rt-user .invite-btn:disabled{background:#E7E2F2;color:#A9A3BD;cursor:default;}
+  .rt-empty{text-align:center;color:#9A96B0;font-size:13px;padding:18px 0;line-height:1.5;}
+  .rt-invite{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(200%);z-index:90;width:min(92vw,420px);background:#fff;border-radius:18px;box-shadow:0 18px 50px rgba(60,40,110,.3);padding:14px 16px;transition:transform .32s var(--spring);}
+  .rt-invite.on{transform:translateX(-50%) translateY(0);}
+  .rt-invite-txt{font-size:15px;font-weight:800;color:#2A2440;text-align:center;margin-bottom:10px;line-height:1.4;}
+  .rt-invite-btns{display:flex;gap:10px;}
+  .rt-invite-btns button{flex:1;border:none;border-radius:12px;padding:11px;font-weight:800;font-family:inherit;font-size:15px;cursor:pointer;}
 </style>
 </head>
 <body>
@@ -618,7 +641,8 @@
         <button class="btn btn-primary" id="btnStart">开始练习</button>
         <button class="btn btn-ghost" id="btnRank">🏆 排行榜</button>
         <button class="btn btn-ghost" id="btnPk">⚔️ 挑战码PK</button>
-        <button class="btn btn-ghost" id="btnRtPk">🌐 实时在线PK</button>
+        <button class="btn btn-ghost" id="btnRtPk">🌐 在线PK<span id="btnRtCount"></span></button>
+        <button class="btn btn-ghost" id="rtAcceptBtn" style="font-size:13.5px">🟢 接受PK邀请：开</button>
         <button class="btn btn-ghost" id="btnTutorial">📖 新手教学</button>
       </div>
     </div>
@@ -1865,6 +1889,8 @@ $('#chalSizes').addEventListener('click', (e) => {
 
 $('#btnBack').addEventListener('click', () => {
   stopTimer();
+  if(state.playMode === 'rtpk'){ try{ if(window.rtLeave) window.rtLeave(); }catch(e){} state.playMode='free'; state.pk=null; showScreen('home'); updateBestDisplay(); return; }
+  if(state.playMode === 'pk'){ state.playMode='free'; state.pk=null; showScreen('home'); updateBestDisplay(); return; }
   if(state.playMode === 'free'){ showScreen('home'); updateBestDisplay(); }
   else openLevels(state.playMode);
 });
@@ -2072,105 +2098,163 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){ nav
 
 <div id="rtModal">
   <div class="lb-card">
-    <p class="lb-title">🌐 实时在线 PK</p>
-    <div class="pk-sub">同房间、同棋盘、同时开赛，先完成者胜</div>
+    <p class="lb-title">🌐 在线大厅</p>
+    <div class="rt-online">当前在线 <b id="rtOnlineCount">0</b> 人</div>
 
-    <div class="pk-sec-title">创建房间</div>
+    <div class="pk-sec-title">对战尺寸</div>
     <div class="rt-sizes" id="rtSizes">
       <button data-n="4" class="on">4×4</button><button data-n="6">6×6</button><button data-n="9">9×9</button>
     </div>
-    <button class="btn wb-primary" id="rtCreate" style="width:100%;margin-top:8px">创建房间</button>
 
-    <div class="pk-sec-title">加入房间</div>
+    <div class="pk-sec-title">我的名字（1-5位字母/数字）</div>
     <div class="pk-join">
-      <input id="rtCodeInput" placeholder="输入房间号" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="6" />
-      <button id="rtJoin">加入</button>
+      <input id="rtName" maxlength="5" placeholder="设置昵称" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="this.value=this.value.replace(/[^A-Za-z0-9]/g,'').slice(0,5)" />
+      <button id="rtSaveName">保存</button>
     </div>
 
-    <div class="rt-status" id="rtStatus"></div>
-    <div class="rt-roomcode" id="rtRoomCode"></div>
+    <div class="rt-acceptrow"><span>接受PK邀请</span><button id="rtAcceptToggle" class="rt-switch">开</button></div>
+
+    <div class="pk-sec-title">在线用户（点击“邀请PK”）</div>
+    <div id="rtUsers" class="rt-users"></div>
     <div class="lb-hint" id="rtHint"></div>
 
     <div class="lb-foot">
-      <button id="rtLeaveBtn" style="background:#F2EFF8;color:#8B87A0">离开/取消</button>
       <button id="rtClose" style="background:#6E4FD0;color:#fff">关闭</button>
     </div>
+  </div>
+</div>
+<div id="rtInvite" class="rt-invite">
+  <div class="rt-invite-txt" id="rtInviteTxt">有人邀请你 PK</div>
+  <div class="rt-invite-btns">
+    <button id="rtInviteAccept" style="background:#22A06B;color:#fff">接受</button>
+    <button id="rtInviteReject" style="background:#E7E2F2;color:#6E4FD0">拒绝</button>
   </div>
 </div>
 <div id="rtCount" class="rt-count"><span id="rtCountNum">3</span></div>
 <script src="supabase.js"></script>
 <script>
-/* ===== 实时在线 PK（Supabase Realtime Broadcast） ===== */
-window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: 'sb_publishable_27yjDoIDbUw859_50XS-fg_al4CZf6u' };   /* TODO: 填入 Supabase Project URL 与 anon public key */
+/* ===== 实时在线 PK · 在线大厅（Supabase Realtime Presence + Broadcast） ===== */
+window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: 'sb_publishable_27yjDoIDbUw859_50XS-fg_al4CZf6u' };
 (function(){
-  var RT = { ch:null, role:null, code:'', opp:null, startAt:0, myTime:0, oppTime:0, playing:false, tick:null, progTimer:null, lastProg:0, hostCfg:null };
-  window.__RT = RT;
   function el(id){ return document.getElementById(id); }
-  function configured(){ return !!(window.RT_CONFIG && window.RT_CONFIG.url && window.RT_CONFIG.anonKey && window.supabase); }
-  function nick(){ try{ return (localStorage.getItem('sudoku_nick')||'').replace(/[^A-Za-z0-9]/g,'').slice(0,5)||'PLAYER'; }catch(e){ return 'PLAYER'; } }
-  function genCode(){ var cs='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s='', i; for(i=0;i<5;i++) s+=cs[(Math.random()*cs.length)|0]; return s; }
-  function status(t){ var e=el('rtStatus'); if(e) e.textContent=t||''; }
-  function hint(t,color){ var e=el('rtHint'); if(e){ e.style.color=color||'#E0568A'; e.textContent=t||''; } }
-  function showCode(c){ var e=el('rtRoomCode'); if(e) e.textContent=c?('房间号 '+c):''; }
-  function client(){ if(!window.__rtClient){ window.__rtClient = window.supabase.createClient(window.RT_CONFIG.url, window.RT_CONFIG.anonKey); } return window.__rtClient; }
-  function send(ev,payload){ try{ RT.ch.send({ type:'broadcast', event:ev, payload:payload||{} }); }catch(e){} }
+  var RT = { selfId:'u'+Math.random().toString(36).slice(2,9), name:'', accept:true, status:'idle',
+             ch:null, ready:false, match:null, pendingSent:null, pendingInvite:null, tick:null, progTimer:null, lastProg:0 };
+  window.__RT = RT;
+  var BAD=['fuck','shit','bitch','asshole','dick','porn','sex','nazi','rape','cunt','slut','whore','admin','system','official','kefu','service','support','guanfang','kf','cs','help','vx','wx','qq','wechat','weixin','addv','jiav','vip','svip','verified'];
+  function clean(v){ return String(v||'').replace(/[^A-Za-z0-9]/g,'').slice(0,5); }
+  function validName(v){ v=clean(v); return /^[A-Za-z0-9]{1,5}$/.test(v) && !BAD.some(function(w){ return v.toLowerCase().indexOf(w)>=0; }); }
+  function loadName(){ try{ var n=clean(localStorage.getItem('sudoku_nick')||''); return validName(n)?n:''; }catch(e){ return ''; } }
+  function loadAccept(){ try{ return localStorage.getItem('rt_accept')!=='0'; }catch(e){ return true; } }
+  RT.name = loadName() || ('P'+RT.selfId.slice(-4)).toUpperCase();
+  RT.accept = loadAccept();
 
-  function subscribe(code, onReady){
+  function configured(){ return !!(window.RT_CONFIG && window.RT_CONFIG.url && window.RT_CONFIG.anonKey && window.supabase); }
+  function client(){ if(!window.__rtClient){ window.__rtClient = window.supabase.createClient(window.RT_CONFIG.url, window.RT_CONFIG.anonKey); } return window.__rtClient; }
+  function track(){ if(RT.ch && RT.ready){ try{ RT.ch.track({ name:RT.name, status:RT.status, accept:RT.accept }); }catch(e){} } }
+  function send(ev,payload){ try{ RT.ch.send({ type:'broadcast', event:ev, payload:payload||{} }); }catch(e){} }
+  function hint(t,color){ var e=el('rtHint'); if(e){ e.style.color=color||'#E0568A'; e.textContent=t||''; } }
+
+  function presenceList(){
+    if(!RT.ch || !RT.ch.presenceState) return [];
+    var st=RT.ch.presenceState()||{}, arr=[];
+    Object.keys(st).forEach(function(k){ (st[k]||[]).forEach(function(m){ arr.push({ key:k, name:m.name||'?', status:m.status||'idle', accept:m.accept!==false }); }); });
+    return arr;
+  }
+  function updateCount(){
+    var all=presenceList(), cnt=all.length;
+    var c=el('btnRtCount'); if(c) c.textContent = cnt>1 ? (' · '+cnt+'人在线') : '';
+    var oc=el('rtOnlineCount'); if(oc) oc.textContent = cnt;
+  }
+  function renderLobby(){
+    updateCount();
+    var box=el('rtUsers'); if(!box) return;
+    var all=presenceList().filter(function(u){ return u.key!==RT.selfId; });
+    var seen={}; all=all.filter(function(u){ if(seen[u.key])return false; seen[u.key]=1; return true; });
+    if(!all.length){ box.innerHTML='<div class="rt-empty">暂无其他在线用户<br>邀请好友一起打开本页面吧～</div>'; return; }
+    box.innerHTML='';
+    all.forEach(function(u){
+      var row=document.createElement('div'); row.className='rt-user';
+      var nm=document.createElement('div'); nm.className='un'; nm.textContent=u.name;
+      var badge=document.createElement('span'); badge.className='badge';
+      var btn=document.createElement('button'); btn.className='invite-btn'; btn.textContent='邀请PK';
+      if(u.status==='playing'){ badge.classList.add('busy'); badge.textContent='游戏中'; btn.disabled=true; }
+      else if(!u.accept){ badge.classList.add('no'); badge.textContent='不接受'; btn.disabled=true; }
+      else { badge.textContent='空闲'; }
+      btn.addEventListener('click', function(){ inviteUser(u); });
+      row.appendChild(nm); row.appendChild(badge); row.appendChild(btn); box.appendChild(row);
+    });
+  }
+
+  function bindChannel(){
+    if(RT.ch) return;
     var sb=client();
-    if(RT.ch){ try{ RT.ch.unsubscribe(); }catch(e){} RT.ch=null; }
-    var ch=sb.channel('rt-room-'+code, { config:{ broadcast:{ self:false } } });
-    ch.on('broadcast',{event:'join'}, function(m){ onJoin(m.payload||{}); });
+    var ch=sb.channel('sudoku-lobby', { config:{ presence:{ key: RT.selfId }, broadcast:{ self:false } } });
+    ch.on('presence',{event:'sync'}, function(){ renderLobby(); updateCount(); });
+    ch.on('presence',{event:'join'}, function(){ renderLobby(); updateCount(); });
+    ch.on('presence',{event:'leave'}, function(){ renderLobby(); updateCount(); });
+    ch.on('broadcast',{event:'invite'}, function(m){ onInvite(m.payload||{}); });
+    ch.on('broadcast',{event:'accept'}, function(m){ onAccept(m.payload||{}); });
+    ch.on('broadcast',{event:'reject'}, function(m){ onReject(m.payload||{}); });
     ch.on('broadcast',{event:'start'}, function(m){ onStart(m.payload||{}); });
     ch.on('broadcast',{event:'win'}, function(m){ onWin(m.payload||{}); });
     ch.on('broadcast',{event:'progress'}, function(m){ onProgress(m.payload||{}); });
-    ch.subscribe(function(st){ if(st==='SUBSCRIBED'){ onReady(); } else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){ status('连接失败：'+st+'，请重试'); } });
-    RT.ch=ch; return ch;
+    ch.subscribe(function(st){ if(st==='SUBSCRIBED'){ RT.ready=true; track(); renderLobby(); updateCount(); } });
+    RT.ch=ch;
   }
 
-  window.rtCreate=function(n){
-    if(!configured()){ hint('实时PK未配置：需填写 Supabase URL 与 anon key'); return; }
-    RT.role='host'; RT.code=genCode(); RT.opp=null; RT.myTime=0; RT.oppTime=0;
-    RT.hostCfg={ n:n, seed:(Math.random()*4294967296)>>>0, clues:CLUES[n]['medium'] };
-    showCode(RT.code); status('正在创建房间…'); hint('');
-    subscribe(RT.code, function(){ status('房间已创建，把房间号发给好友，等待加入…'); });
-  };
-  function onJoin(p){
-    if(RT.role!=='host') return;
-    RT.opp=(p.name||'对手').replace(/[^A-Za-z0-9]/g,'').slice(0,5)||'对手';
-    status('对手 '+RT.opp+' 已加入，即将开始！');
-    var cfg=RT.hostCfg, startAt=Date.now()+3500;
-    send('start',{ n:cfg.n, seed:cfg.seed, clues:cfg.clues, startAt:startAt, host:true });
-    beginCountdown(startAt, cfg.n, cfg.seed, cfg.clues, RT.opp);
+  function currentSize(){ var seg=el('rtSizes'); var b=seg?seg.querySelector('button.on'):null; return b?+b.getAttribute('data-n'):4; }
+
+  function inviteUser(u){
+    if(RT.status==='playing'){ hint('游戏中不能发起PK'); return; }
+    if(!validName(RT.name)){ hint('请先设置合规昵称（1-5位字母/数字）'); return; }
+    if(!confirm('向 '+u.name+' 发起 PK 挑战？')) return;
+    var n=currentSize();
+    RT.pendingSent={ targetId:u.key, name:u.name, n:n };
+    send('invite',{ to:u.key, from:RT.selfId, name:RT.name, n:n });
+    hint('已向 '+u.name+' 发出邀请，等待对方接受…','#6E4FD0');
   }
-  window.rtJoin=function(code){
-    if(!configured()){ hint('实时PK未配置：需填写 Supabase URL 与 anon key'); return; }
-    code=String(code||'').trim().toUpperCase();
-    if(code.length<4){ hint('请输入正确房间号'); return; }
-    RT.role='guest'; RT.code=code; RT.opp=null; RT.myTime=0; RT.oppTime=0;
-    showCode(code); status('正在加入房间…'); hint('');
-    subscribe(code, function(){ status('已进入房间，等待房主开始…'); send('join',{ name:nick() }); });
-  };
-  function onStart(p){
-    if(RT.role!=='guest') return;
-    RT.opp=(p.name||'房主').replace(/[^A-Za-z0-9]/g,'').slice(0,5)||'房主';
-    status('房主已开始，倒计时…');
-    beginCountdown(p.startAt||(Date.now()+3000), +p.n, (p.seed>>>0), +p.clues, '房主');
+  var inviteTimer=null;
+  function onInvite(p){
+    if(p.to!==RT.selfId) return;
+    if(RT.status==='playing' || state.screen==='game') return;
+    if(!RT.accept){ send('reject',{ to:p.from, from:RT.selfId, name:RT.name }); return; }
+    if(RT.pendingInvite){ send('reject',{ to:p.from, from:RT.selfId, name:RT.name }); return; }
+    RT.pendingInvite={ from:p.from, name:p.name||'对手', n:+p.n||4 };
+    var t=el('rtInviteTxt'); if(t) t.textContent=(p.name||'对手')+' 邀请你 PK（'+RT.pendingInvite.n+'×'+RT.pendingInvite.n+'），接受吗？';
+    var box=el('rtInvite'); if(box) box.classList.add('on');
+    clearTimeout(inviteTimer); inviteTimer=setTimeout(function(){ if(RT.pendingInvite){ send('reject',{ to:RT.pendingInvite.from, from:RT.selfId, name:RT.name }); hideInvite(); } }, 20000);
   }
-  function beginCountdown(startAt,n,seed,clues,oppName){
-    closeRtModal();
+  function hideInvite(){ var b=el('rtInvite'); if(b) b.classList.remove('on'); RT.pendingInvite=null; clearTimeout(inviteTimer); }
+  function acceptInvite(){
+    if(!RT.pendingInvite) return;
+    var inv=RT.pendingInvite;
+    send('accept',{ to:inv.from, from:RT.selfId, name:RT.name });
+    RT.pendingInvite=null; clearTimeout(inviteTimer); var b=el('rtInvite'); if(b) b.classList.remove('on');
+    hint('已接受，等待对方开始…','#22A06B');
+  }
+  function rejectInvite(){ if(!RT.pendingInvite) return; send('reject',{ to:RT.pendingInvite.from, from:RT.selfId, name:RT.name }); hideInvite(); }
+  function onAccept(p){
+    if(p.to!==RT.selfId || !RT.pendingSent || RT.pendingSent.targetId!==p.from) return;
+    var ps=RT.pendingSent, n=ps.n, seed=(Math.random()*4294967296)>>>0, clues=CLUES[n]['medium'], startAt=Date.now()+3500;
+    send('start',{ to:p.from, n:n, seed:seed, clues:clues, startAt:startAt, hostName:RT.name });
+    RT.pendingSent=null;
+    beginMatch(n, seed, clues, p.name||ps.name, p.from, startAt);
+  }
+  function onReject(p){ if(RT.pendingSent && p && p.from===RT.pendingSent.targetId){ RT.pendingSent=null; hint('对方拒绝了你的邀请','#E0568A'); } }
+  function onStart(p){ if(p.to!==RT.selfId) return; beginMatch(+p.n, (p.seed>>>0), +p.clues, p.hostName||'对手', p.from, p.startAt||(Date.now()+3000)); }
+  function beginMatch(n,seed,clues,oppName,oppId,startAt){
+    RT.status='playing'; track();
+    RT.match={ oppId:oppId, oppName:oppName, myTime:0, oppTime:0 };
+    closeLobby(); hideInvite();
+    state.size=n;
     var ov=el('rtCount'), num=el('rtCountNum');
-    if(!ov||!num){ doStart(n,seed,clues,oppName); return; }
-    ov.style.display='flex';
-    function tick(){
-      var left=Math.ceil((startAt-Date.now())/1000);
-      if(left>0){ num.textContent=left; }
-      else { clearInterval(RT.tick); RT.tick=null; ov.style.display='none'; doStart(n,seed,clues,oppName); }
-    }
-    RT.tick=setInterval(tick,120); tick();
+    if(ov&&num){
+      ov.style.display='flex';
+      var tick=function(){ var left=Math.ceil((startAt-Date.now())/1000); if(left>0){ num.textContent=left; } else { clearInterval(RT.tick); RT.tick=null; ov.style.display='none'; doStart(n,seed,clues,oppName); } };
+      RT.tick=setInterval(tick,120); tick();
+    } else { doStart(n,seed,clues,oppName); }
   }
   function doStart(n,seed,clues,oppName){
-    RT.playing=true; RT.myTime=0; RT.oppTime=0; RT.lastProg=0;
-    state.size=n;
     state.pk={ n:n, seed:seed>>>0, clues:clues, time:0, name:oppName };
     state.playMode='rtpk';
     startGame();
@@ -2178,54 +2262,71 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
     RT.progTimer=setInterval(function(){ try{ window.__rtReportProgress(); }catch(e){} }, 1200);
   }
   window.__rtReportProgress=function(){
-    if(!RT.playing||!RT.ch) return;
+    if(!RT.match || RT.status!=='playing' || !RT.ch) return;
     var now=Date.now(); if(now-RT.lastProg<900) return; RT.lastProg=now;
     var total=state.n*state.n, filled=0, r, c;
-    for(r=0;r<state.n;r++) for(c=0;c<state.n;c++) if(state.grid[r] && state.grid[r][c]) filled++;
-    send('progress',{ filled:filled, total:total });
+    for(r=0;r<state.n;r++) for(c=0;c<state.n;c++){ if(state.grid[r] && state.grid[r][c]) filled++; }
+    send('progress',{ to:RT.match.oppId, filled:filled, total:total });
   };
   window.rtOnFinish=function(t){
-    RT.myTime=t; RT.playing=false;
+    if(!RT.match) return;
+    RT.match.myTime=t;
     if(RT.progTimer){ clearInterval(RT.progTimer); RT.progTimer=null; }
-    send('win',{ name:nick(), time:t });
+    send('win',{ to:RT.match.oppId, from:RT.selfId, time:t, name:RT.name });
     evalResult();
   };
   function onWin(p){
-    if(p && typeof p.time==='number') RT.oppTime=p.time;
-    if(!RT.opp && p && p.name) RT.opp=p.name;
-    if(RT.playing){ var b=el('pkBanner'); if(b) b.textContent='🌐 对手已完成 '+fmtTime(p.time)+'，加油！'; }
+    if(!RT.match || p.to!==RT.selfId) return;
+    if(typeof p.time==='number') RT.match.oppTime=p.time;
+    if(RT.status==='playing' && !state.finished){ var b=el('pkBanner'); if(b) b.textContent='🌐 对手已完成 '+fmtTime(p.time)+'，加油！'; }
     evalResult();
   }
   function evalResult(){
-    if(!RT.myTime||!RT.oppTime) return;
-    var title=el('winTitle'), sub=el('winSub'), emoji=el('winEmoji'), mine=RT.myTime, opp=RT.oppTime;
+    if(!RT.match || !RT.match.myTime || !RT.match.oppTime) return;
+    var mine=RT.match.myTime, opp=RT.match.oppTime, title=el('winTitle'), sub=el('winSub'), emoji=el('winEmoji');
     if(mine<opp){ if(title)title.textContent='🏆 实时PK 获胜！'; if(emoji)emoji.textContent='🏆'; if(sub)sub.textContent='你 '+fmtTime(mine)+' · 对手 '+fmtTime(opp)+'，更快！'; }
     else if(mine>opp){ if(title)title.textContent='惜败，对手更快！'; if(emoji)emoji.textContent='💪'; if(sub)sub.textContent='你 '+fmtTime(mine)+' · 对手 '+fmtTime(opp); }
     else { if(title)title.textContent='打平！'; if(sub)sub.textContent='双方都是 '+fmtTime(mine); }
   }
   function onProgress(p){
-    if(!p||state.playMode!=='rtpk') return;
-    var b=el('pkBanner'); if(b) b.textContent='🌐 实时PK · 对手 '+RT.opp+' · 进度 '+(p.filled||0)+'/'+(p.total||0);
+    if(!RT.match || state.playMode!=='rtpk') return;
+    if(p.to && p.to!==RT.selfId) return;
+    var b=el('pkBanner'); if(b) b.textContent='🌐 实时PK · 对手 '+RT.match.oppName+' · 进度 '+(p.filled||0)+'/'+(p.total||0);
   }
   window.rtLeave=function(){
-    try{ if(RT.ch){ RT.ch.unsubscribe(); RT.ch=null; } }catch(e){}
     try{ if(RT.tick){ clearInterval(RT.tick); RT.tick=null; } }catch(e){}
     try{ if(RT.progTimer){ clearInterval(RT.progTimer); RT.progTimer=null; } }catch(e){}
     var ov=el('rtCount'); if(ov) ov.style.display='none';
-    RT.role=null; RT.playing=false;
+    RT.status='idle'; RT.match=null; RT.pendingSent=null; hideInvite(); track();
   };
-  function openRt(){ var m=el('rtModal'); if(!m) return; status(''); showCode(''); hint(''); if(!configured()){ hint('实时PK未配置：请填写 RT_CONFIG 的 Supabase URL 与 anon key'); } m.classList.add('on'); }
-  function closeRtModal(){ var m=el('rtModal'); if(m) m.classList.remove('on'); }
-  var rtSize=4;
+
+  function setAcceptUI(){
+    var b=el('rtAcceptToggle'); if(b){ b.textContent=RT.accept?'开':'关'; b.classList.toggle('off', !RT.accept); }
+    var h=el('rtAcceptBtn'); if(h){ h.textContent=RT.accept?'🟢 接受PK邀请：开':'⚪ 接受PK邀请：关'; h.style.opacity=RT.accept?'1':'.68'; }
+  }
+  function toggleAccept(){ RT.accept=!RT.accept; try{ localStorage.setItem('rt_accept', RT.accept?'1':'0'); }catch(e){} track(); setAcceptUI(); renderLobby(); }
+  function saveName(){
+    var v=clean(el('rtName').value);
+    if(!validName(v)){ hint('昵称需 1-5 位字母/数字且不含违规词'); return; }
+    RT.name=v; try{ localStorage.setItem('sudoku_nick', v); }catch(e){}
+    var ni=el('rtName'); if(ni) ni.value=v;
+    track(); hint('昵称已保存','#22A06B'); renderLobby();
+  }
+  function openLobby(){ var m=el('rtModal'); if(!m) return; var ni=el('rtName'); if(ni) ni.value=RT.name; setAcceptUI(); renderLobby(); hint(''); if(!configured()) hint('在线PK未配置（缺 Supabase）'); m.classList.add('on'); }
+  function closeLobby(){ var m=el('rtModal'); if(m) m.classList.remove('on'); }
+
   function bind(){
-    var b=el('btnRtPk'); if(b) b.addEventListener('click', openRt);
-    var c=el('rtClose'); if(c) c.addEventListener('click', closeRtModal);
-    var m=el('rtModal'); if(m) m.addEventListener('click', function(e){ if(e.target===m) closeRtModal(); });
-    var lv=el('rtLeaveBtn'); if(lv) lv.addEventListener('click', function(){ window.rtLeave(); closeRtModal(); showCode(''); status(''); });
-    var sizes=el('rtSizes');
-    if(sizes) sizes.addEventListener('click', function(e){ var bt=e.target.closest('button'); if(!bt)return; rtSize=+bt.getAttribute('data-n'); Array.prototype.forEach.call(sizes.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===bt); }); });
-    var cr=el('rtCreate'); if(cr) cr.addEventListener('click', function(){ window.rtCreate(rtSize); });
-    var jn=el('rtJoin'); if(jn) jn.addEventListener('click', function(){ window.rtJoin(el('rtCodeInput').value); });
+    if(configured()){ try{ bindChannel(); }catch(e){} }
+    var b=el('btnRtPk'); if(b) b.addEventListener('click', openLobby);
+    var c=el('rtClose'); if(c) c.addEventListener('click', closeLobby);
+    var m=el('rtModal'); if(m) m.addEventListener('click', function(e){ if(e.target===m) closeLobby(); });
+    var sn=el('rtSaveName'); if(sn) sn.addEventListener('click', saveName);
+    var at=el('rtAcceptToggle'); if(at) at.addEventListener('click', toggleAccept);
+    var ab=el('rtAcceptBtn'); if(ab) ab.addEventListener('click', toggleAccept);
+    var sizes=el('rtSizes'); if(sizes) sizes.addEventListener('click', function(e){ var bt=e.target.closest('button'); if(!bt)return; Array.prototype.forEach.call(sizes.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===bt); }); });
+    var ia=el('rtInviteAccept'); if(ia) ia.addEventListener('click', acceptInvite);
+    var ir=el('rtInviteReject'); if(ir) ir.addEventListener('click', rejectInvite);
+    setAcceptUI();
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 })();

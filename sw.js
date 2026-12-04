@@ -1,4 +1,4 @@
-const CACHE = 'sudoku-test-v2';
+const CACHE = 'sudoku-test-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './supabase.js', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
