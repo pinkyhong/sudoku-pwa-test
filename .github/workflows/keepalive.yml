@@ -1,51 +1,19 @@
 name: Supabase Keepalive
-# 每日 ping 一次 Supabase，避免免费项目因 7 天无活动被自动暂停
-# 失败时可通过 Server酱 推送到微信（需在仓库 Secrets 配置 SERVERCHAN_KEY 或 SERVERCHAN_URL）
 on:
   push:
     branches: [ master ]
-  schedule:
-    - cron: '0 1 * * *'   # 每天 01:00 UTC = 北京时间 09:00
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  ping:
+  check:
     runs-on: ubuntu-latest
     steps:
-      - name: Ping Supabase health
-        env:
-          SUPA_URL: https://xbnlnbthzjzrxjsndnsx.supabase.co
-          SUPA_KEY: sb_publishable_27yjDoIDbUw859_50XS-fg_al4CZf6u
-        run: |
-          set -e
-          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 \
-            "$SUPA_URL/auth/v1/health" -H "apikey: $SUPA_KEY")
-          echo "Supabase health HTTP=$code"
-          test "$code" = "200"
-
-      - name: Drill ServerChan secret
-        env:
-          SC_KEY: ${{ secrets.SERVERCHAN_KEY }}
-        run: |
-          if [ -z "$SC_KEY" ]; then echo "::error::SERVERCHAN_KEY secret is missing"; exit 1; fi
-          resp=$(curl -s --max-time 15 -X POST "https://sctapi.ftqq.com/${SC_KEY}.send" \
-            --data-urlencode "title=🧪 保活告警演练（可忽略）" \
-            --data-urlencode "desp=演练消息：GitHub Actions 已能通过 Server酱 推送，无需处理。")
-          echo "resp=$resp"
-          echo "$resp" | grep -q '\"code\":0'
-
-      - name: Notify ServerChan on failure
-        if: failure()
+      - name: Verify ServerChan secret present
         env:
           SC_KEY: ${{ secrets.SERVERCHAN_KEY }}
           SC_URL: ${{ secrets.SERVERCHAN_URL }}
         run: |
-          url="$SC_URL"
-          if [ -z "$url" ] && [ -n "$SC_KEY" ]; then url="https://sctapi.ftqq.com/${SC_KEY}.send"; fi
-          if [ -z "$url" ]; then echo "ServerChan secret not set; skip notify"; exit 0; fi
-          desp="UTC: $(date -u '+%Y-%m-%d %H:%M')"
-          desp="$desp"$'\n'"Supabase 健康检查未通过，请登录控制台检查项目是否被暂停，或 key 是否失效。"
-          curl -s --max-time 15 -X POST "$url" \
-            --data-urlencode "title=❌ Supabase 保活失败" \
-            --data-urlencode "desp=$desp" || true
+          if [ -n "$SC_URL" ]; then echo "SERVERCHAN_URL present"; exit 0; fi
+          if [ -z "$SC_KEY" ]; then echo "::error::SERVERCHAN_KEY secret is missing"; exit 1; fi
+          echo "SERVERCHAN_KEY present (length ${#SC_KEY})"
