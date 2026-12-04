@@ -2142,6 +2142,11 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){ nav
       <button data-n="4" class="on">4×4</button><button data-n="6">6×6</button><button data-n="9">9×9</button>
     </div>
 
+    <div class="pk-sec-title">难度</div>
+    <div class="rt-sizes" id="rtDiff">
+      <button data-d="easy">简单</button><button data-d="medium" class="on">中等</button><button data-d="hard">困难</button>
+    </div>
+
     <div class="pk-sec-title">我的名字（1-5位字母/数字）</div>
     <div class="pk-join">
       <input id="rtName" maxlength="5" placeholder="设置昵称" autocomplete="off" autocapitalize="off" spellcheck="false" oninput="this.value=this.value.replace(/[^A-Za-z0-9]/g,'').slice(0,5)" />
@@ -2179,6 +2184,7 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
   var BAD=['fuck','shit','bitch','asshole','dick','porn','sex','nazi','rape','cunt','slut','whore','admin','system','official','kefu','service','support','guanfang','kf','cs','help','vx','wx','qq','wechat','weixin','addv','jiav','vip','svip','verified'];
   function clean(v){ return String(v||'').replace(/[^A-Za-z0-9]/g,'').slice(0,5); }
   function validName(v){ v=clean(v); return /^[A-Za-z0-9]{1,5}$/.test(v) && !BAD.some(function(w){ return v.toLowerCase().indexOf(w)>=0; }); }
+  var DIFFL={ easy:'简单', medium:'中等', hard:'困难' };
   function loadName(){ try{ var n=clean(localStorage.getItem('sudoku_nick')||''); return validName(n)?n:''; }catch(e){ return ''; } }
   function loadAccept(){ try{ return localStorage.getItem('rt_accept')!=='0'; }catch(e){ return true; } }
   RT.name = loadName() || ('P'+RT.selfId.slice(-4)).toUpperCase();
@@ -2239,14 +2245,15 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
   }
 
   function currentSize(){ var seg=el('rtSizes'); var b=seg?seg.querySelector('button.on'):null; return b?+b.getAttribute('data-n'):4; }
+  function currentDiff(){ var seg=el('rtDiff'); var b=seg?seg.querySelector('button.on'):null; return b?b.getAttribute('data-d'):'medium'; }
 
   function inviteUser(u){
     if(RT.status==='playing'){ hint('游戏中不能发起PK'); return; }
     if(!validName(RT.name)){ hint('请先设置合规昵称（1-5位字母/数字）'); return; }
-    if(!confirm('向 '+u.name+' 发起 PK 挑战？')) return;
-    var n=currentSize();
-    RT.pendingSent={ targetId:u.key, name:u.name, n:n };
-    send('invite',{ to:u.key, from:RT.selfId, name:RT.name, n:n });
+    var n=currentSize(), d=currentDiff();
+    if(!confirm('向 '+u.name+' 发起 PK 挑战？\n'+n+'×'+n+' · '+(DIFFL[d]||'中等'))) return;
+    RT.pendingSent={ targetId:u.key, name:u.name, n:n, d:d };
+    send('invite',{ to:u.key, from:RT.selfId, name:RT.name, n:n, d:d });
     hint('已向 '+u.name+' 发出邀请，等待对方接受…','#6E4FD0');
   }
   var inviteTimer=null;
@@ -2255,8 +2262,9 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
     if(RT.status==='playing' || state.screen==='game') return;
     if(!RT.accept){ send('reject',{ to:p.from, from:RT.selfId, name:RT.name }); return; }
     if(RT.pendingInvite){ send('reject',{ to:p.from, from:RT.selfId, name:RT.name }); return; }
-    RT.pendingInvite={ from:p.from, name:p.name||'对手', n:+p.n||4 };
-    var t=el('rtInviteTxt'); if(t) t.textContent=(p.name||'对手')+' 邀请你 PK（'+RT.pendingInvite.n+'×'+RT.pendingInvite.n+'），接受吗？';
+    RT.pendingInvite={ from:p.from, name:p.name||'对手', n:+p.n||4, d:(p.d||'medium') };
+    var dd=DIFFL[RT.pendingInvite.d]||'中等';
+    var t=el('rtInviteTxt'); if(t) t.textContent=(p.name||'对手')+' 邀请你 PK（'+RT.pendingInvite.n+'×'+RT.pendingInvite.n+' · '+dd+'），接受吗？';
     var box=el('rtInvite'); if(box) box.classList.add('on');
     clearTimeout(inviteTimer); inviteTimer=setTimeout(function(){ if(RT.pendingInvite){ send('reject',{ to:RT.pendingInvite.from, from:RT.selfId, name:RT.name }); hideInvite(); } }, 20000);
   }
@@ -2271,7 +2279,7 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
   function rejectInvite(){ if(!RT.pendingInvite) return; send('reject',{ to:RT.pendingInvite.from, from:RT.selfId, name:RT.name }); hideInvite(); }
   function onAccept(p){
     if(p.to!==RT.selfId || !RT.pendingSent || RT.pendingSent.targetId!==p.from) return;
-    var ps=RT.pendingSent, n=ps.n, seed=(Math.random()*4294967296)>>>0, clues=CLUES[n]['medium'], startAt=Date.now()+3500;
+    var ps=RT.pendingSent, n=ps.n, d=ps.d||'medium', seed=(Math.random()*4294967296)>>>0, clues=(CLUES[n]&&CLUES[n][d])||CLUES[n]['medium'], startAt=Date.now()+3500;
     send('start',{ to:p.from, n:n, seed:seed, clues:clues, startAt:startAt, hostName:RT.name });
     RT.pendingSent=null;
     beginMatch(n, seed, clues, p.name||ps.name, p.from, startAt);
@@ -2360,6 +2368,7 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
     var at=el('rtAcceptToggle'); if(at) at.addEventListener('click', toggleAccept);
     var ab=el('rtAcceptBtn'); if(ab) ab.addEventListener('click', toggleAccept);
     var sizes=el('rtSizes'); if(sizes) sizes.addEventListener('click', function(e){ var bt=e.target.closest('button'); if(!bt)return; Array.prototype.forEach.call(sizes.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===bt); }); });
+    var diffSeg=el('rtDiff'); if(diffSeg) diffSeg.addEventListener('click', function(e){ var bt=e.target.closest('button'); if(!bt)return; Array.prototype.forEach.call(diffSeg.querySelectorAll('button'), function(x){ x.classList.toggle('on', x===bt); }); });
     var ia=el('rtInviteAccept'); if(ia) ia.addEventListener('click', acceptInvite);
     var ir=el('rtInviteReject'); if(ir) ir.addEventListener('click', rejectInvite);
     setAcceptUI();
