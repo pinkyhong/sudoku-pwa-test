@@ -1,6 +1,8 @@
 name: Supabase Keepalive
 # 每日 ping Supabase 防免费项目闲置暂停；失败时通过 Server酱 推微信（仅失败通知）
 on:
+  push:
+    branches: [ master ]
   schedule:
     - cron: '0 1 * * *'   # 每天 01:00 UTC = 北京 09:00
   workflow_dispatch:
@@ -12,6 +14,15 @@ jobs:
     environment:
       name: github-pages
     steps:
+      - name: Verify ServerChan secret present
+        env:
+          SC_KEY: ${{ secrets.SERVERCHAN_KEY || vars.SERVERCHAN_KEY }}
+          SC_URL: ${{ secrets.SERVERCHAN_URL || vars.SERVERCHAN_URL }}
+        run: |
+          if [ -n "$SC_URL" ]; then echo "SERVERCHAN_URL present"; exit 0; fi
+          if [ -z "$SC_KEY" ]; then echo "::error::SERVERCHAN_KEY still not visible"; exit 1; fi
+          echo "SERVERCHAN_KEY present (length ${#SC_KEY})"
+
       - name: Ping Supabase health
         env:
           SUPA_URL: https://xbnlnbthzjzrxjsndnsx.supabase.co
