@@ -534,6 +534,15 @@
   .rt-invite-txt{font-size:15px;font-weight:800;color:#2A2440;text-align:center;margin-bottom:10px;line-height:1.4;}
   .rt-invite-btns{display:flex;gap:10px;}
   .rt-invite-btns button{flex:1;border:none;border-radius:12px;padding:11px;font-weight:800;font-family:inherit;font-size:15px;cursor:pointer;}
+
+  /* ===== PK 二级菜单 ===== */
+  #pkMenu{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;background:rgba(30,20,60,.45);padding:16px;}
+  #pkMenu.on{display:flex;}
+  .pk-menu-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;border:1px solid #EFEAF7;border-radius:16px;padding:13px 15px;margin-bottom:10px;background:#fff;font-family:inherit;cursor:pointer;text-align:left;}
+  .pk-menu-item:active{background:#FAF8FF;}
+  .pk-menu-item .pm-t{font-size:16px;font-weight:800;color:#2A2440;}
+  .pk-menu-item .pm-d{font-size:12px;color:#8B87A0;font-weight:600;}
+  .pk-menu-item #btnRtCount{color:#E0568A;font-weight:800;font-size:13px;}
 </style>
 </head>
 <body>
@@ -640,9 +649,7 @@
       <div class="home-actions">
         <button class="btn btn-primary" id="btnStart">开始练习</button>
         <button class="btn btn-ghost" id="btnRank">🏆 排行榜</button>
-        <button class="btn btn-ghost" id="btnPk">⚔️ 挑战码PK</button>
-        <button class="btn btn-ghost" id="btnRtPk">🌐 在线PK<span id="btnRtCount"></span></button>
-        <button class="btn btn-ghost" id="rtAcceptBtn" style="font-size:13.5px">🟢 接受PK邀请：开</button>
+        <button class="btn btn-ghost" id="btnPkMenu">⚔️ PK 对战</button>
         <button class="btn btn-ghost" id="btnTutorial">📖 新手教学</button>
       </div>
     </div>
@@ -1982,6 +1989,35 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){ nav
 })();
 </script>
 
+
+<div id="pkMenu">
+  <div class="lb-card" style="width:min(92vw,360px)">
+    <p class="lb-title">⚔️ PK 对战</p>
+    <button class="pk-menu-item" id="btnPk">
+      <span class="pm-t">⚔️ 挑战码 PK</span>
+      <span class="pm-d">生成挑战码发给好友，同一题比用时</span>
+    </button>
+    <button class="pk-menu-item" id="btnRtPk">
+      <span class="pm-t">🌐 在线大厅 PK<span id="btnRtCount"></span></span>
+      <span class="pm-d">和在线玩家点名匹配，先完成者胜</span>
+    </button>
+    <div class="rt-acceptrow"><span>接受PK邀请</span><button id="rtAcceptBtn" class="rt-switch">开</button></div>
+    <div class="lb-foot"><button id="pkMenuClose" style="background:#F2EFF8;color:#8B87A0">返回</button></div>
+  </div>
+</div>
+<script>
+(function(){
+  function el(id){ return document.getElementById(id); }
+  function open(){ var m=el('pkMenu'); if(m) m.classList.add('on'); }
+  function close(){ var m=el('pkMenu'); if(m) m.classList.remove('on'); }
+  function bind(){
+    var b=el('btnPkMenu'); if(b) b.addEventListener('click', open);
+    var c=el('pkMenuClose'); if(c) c.addEventListener('click', close);
+    var m=el('pkMenu'); if(m) m.addEventListener('click', function(e){ if(e.target===m) close(); });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bind); else bind();
+})();
+</script>
 <div id="pkModal">
   <div class="lb-card">
     <p class="lb-title">⚔️ PK 挑战</p>
@@ -2062,7 +2098,7 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){ nav
   }
   function bind(){
     var m=modal(); if(!m) return;
-    var btnPk=document.getElementById('btnPk'); if(btnPk) btnPk.addEventListener('click', function(){ window.pkModalOpen(); });
+    var btnPk=document.getElementById('btnPk'); if(btnPk) btnPk.addEventListener('click', function(){ var _pm=document.getElementById('pkMenu'); if(_pm) _pm.classList.remove('on'); window.pkModalOpen(); });
     var share=document.getElementById('btnSharePk'); if(share) share.addEventListener('click', function(){ window.pkModalOpen(window.pkEncode()); });
     m.addEventListener('click', function(e){ if(e.target===m) closeModal(); });
     var close=document.getElementById('pkClose'); if(close) close.addEventListener('click', closeModal);
@@ -2317,7 +2353,7 @@ window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: '
 
   function bind(){
     if(configured()){ try{ bindChannel(); }catch(e){} }
-    var b=el('btnRtPk'); if(b) b.addEventListener('click', openLobby);
+    var b=el('btnRtPk'); if(b) b.addEventListener('click', function(){ var _pm=el('pkMenu'); if(_pm) _pm.classList.remove('on'); openLobby(); });
     var c=el('rtClose'); if(c) c.addEventListener('click', closeLobby);
     var m=el('rtModal'); if(m) m.addEventListener('click', function(e){ if(e.target===m) closeLobby(); });
     var sn=el('rtSaveName'); if(sn) sn.addEventListener('click', saveName);
