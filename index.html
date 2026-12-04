@@ -157,6 +157,9 @@
   .topbar{ width:var(--bw); display:flex; align-items:center; justify-content:space-between; }
   .icon-btn{ width:42px; height:42px; border-radius:14px; border:none; background:#fff; box-shadow:0 6px 16px rgba(90,70,140,.12); font-size:19px; cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--ink); transition:transform .1s; }
   .icon-btn:active{ transform:scale(.92); }
+  .cell,.padbtn,.act,.icon-btn{ touch-action: manipulation; }
+  .toast{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);background:rgba(42,36,64,.92);color:#fff;padding:9px 16px;border-radius:12px;font-weight:800;font-size:13px;z-index:99;opacity:0;transition:opacity .3s;pointer-events:none;max-width:88vw;text-align:center;}
+  .toast.on{opacity:1;}
   .topbar .mid{ display:flex; flex-direction:column; align-items:center; line-height:1.1; }
   .topbar .mid .tm{ font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
   .topbar .mid .lv{ font-size:11px; font-weight:700; color:var(--text2); letter-spacing:.4px; }
@@ -761,6 +764,12 @@ let rand = Math.random;
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=(rand()*(i+1))|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function pad2(n){ return n<10 ? '0'+n : ''+n; }
 function fmtTime(s){ const m=(s/60)|0; return pad2(m)+':'+pad2(s%60); }
+let __toastEl=null, __toastT=null;
+function showToast(msg){
+  if(!__toastEl){ __toastEl=document.createElement('div'); __toastEl.className='toast'; document.body.appendChild(__toastEl); }
+  __toastEl.textContent=msg; __toastEl.classList.add('on');
+  clearTimeout(__toastT); __toastT=setTimeout(function(){ __toastEl.classList.remove('on'); },1300);
+}
 
 /* ---------- 配置 ---------- */
 const SIZES = {
@@ -1465,9 +1474,11 @@ function inputValue(v){
 
 function eraseCell(){
   const sel = state.selected;
-  if(!sel || state.fixed[sel.r][sel.c] || state.finished) return;
+  if(state.finished) return;
+  if(!sel){ showToast('请先点选一个格子'); return; }
+  if(state.fixed[sel.r][sel.c]){ showToast('这是题目数字，不能擦除'); return; }
   markActivity();
-  if(state.grid[sel.r][sel.c]===0 && state.notes[sel.r][sel.c].size===0) return;
+  if(state.grid[sel.r][sel.c]===0 && state.notes[sel.r][sel.c].size===0){ showToast('这一格已经是空的'); return; }
   pushHistory();
   state.grid[sel.r][sel.c] = 0;
   state.notes[sel.r][sel.c].clear();
