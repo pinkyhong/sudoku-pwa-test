@@ -2,6 +2,8 @@ name: Supabase Keepalive
 # 每日 ping 一次 Supabase，避免免费项目因 7 天无活动被自动暂停
 # 失败时可通过 Server酱 推送到微信（需在仓库 Secrets 配置 SERVERCHAN_KEY 或 SERVERCHAN_URL）
 on:
+  push:
+    branches: [ master ]
   schedule:
     - cron: '0 1 * * *'   # 每天 01:00 UTC = 北京时间 09:00
   workflow_dispatch:
@@ -21,6 +23,17 @@ jobs:
             "$SUPA_URL/auth/v1/health" -H "apikey: $SUPA_KEY")
           echo "Supabase health HTTP=$code"
           test "$code" = "200"
+
+      - name: Drill ServerChan secret
+        env:
+          SC_KEY: ${{ secrets.SERVERCHAN_KEY }}
+        run: |
+          if [ -z "$SC_KEY" ]; then echo "::error::SERVERCHAN_KEY secret is missing"; exit 1; fi
+          resp=$(curl -s --max-time 15 -X POST "https://sctapi.ftqq.com/${SC_KEY}.send" \
+            --data-urlencode "title=🧪 保活告警演练（可忽略）" \
+            --data-urlencode "desp=演练消息：GitHub Actions 已能通过 Server酱 推送，无需处理。")
+          echo "resp=$resp"
+          echo "$resp" | grep -q '\"code\":0'
 
       - name: Notify ServerChan on failure
         if: failure()
