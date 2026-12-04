@@ -2098,10 +2098,10 @@ if('serviceWorker' in navigator){ window.addEventListener('load',function(){ nav
   </div>
 </div>
 <div id="rtCount" class="rt-count"><span id="rtCountNum">3</span></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
 <script>
 /* ===== 实时在线 PK（Supabase Realtime Broadcast） ===== */
-window.RT_CONFIG = { url: '', anonKey: '' };   /* TODO: 填入 Supabase Project URL 与 anon public key */
+window.RT_CONFIG = { url: 'https://xbnlnbthzjzrxjsndnsx.supabase.co', anonKey: 'sb_publishable_27yjDoIDbUw859_50XS-fg_al4CZf6u' };   /* TODO: 填入 Supabase Project URL 与 anon public key */
 (function(){
   var RT = { ch:null, role:null, code:'', opp:null, startAt:0, myTime:0, oppTime:0, playing:false, tick:null, progTimer:null, lastProg:0, hostCfg:null };
   window.__RT = RT;

@@ -34,8 +34,9 @@ python3 -m http.server 8080   # 然后浏览器打开 http://localhost:8080
 （Service Worker / 剪贴板在 file:// 下受限，建议用 http 预览）
 
 ## 部署
-推送到 GitHub 仓库 `sudoku-pwa-test` 的 `master`，仓库 Settings → Pages → Source 选 `master` 根目录。
-本目录含 `.nojekyll`，可直接发布。
+推送到 GitHub 仓库 `sudoku-pwa-test` 的 `master` 即自动发布（`.github/workflows/deploy.yml` 用 GitHub Pages 官方 Actions，首次会自动启用 Pages）。
+线上地址：https://pinkyhong.github.io/sudoku-pwa-test/
+本目录含 `.nojekyll`。Supabase JS 已本地打包为 `supabase.js`，无 CDN 依赖。
 
 ## 目录
 - `index.html` 单文件应用（含全部逻辑，含 RT_CONFIG）
